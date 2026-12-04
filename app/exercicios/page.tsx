@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { AppHeader } from '@/components/app-header'
 import { ExerciseList } from '@/components/exercise-list'
+import { NewExerciseForm } from '@/components/new-exercise-form'
 import { TodayBadge } from '@/components/today-badge'
 
 export const metadata: Metadata = { title: 'Exercícios — Carga Certa' }
@@ -22,6 +23,7 @@ export default function ExercisesPage() {
             Toque em um exercício para conferir a última carga e registrar uma nova série.
           </p>
         </div>
+        <NewExerciseForm />
         <ExerciseList />
       </main>
     </>

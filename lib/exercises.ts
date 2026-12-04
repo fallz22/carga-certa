@@ -1,19 +1,27 @@
 export type SetEntry = { data: string; carga: number; reps: number }
-export type ExerciseSlug = 'supino-reto' | 'leg-press' | 'remada-baixa'
+export type ExerciseSlug = string
+export type Exercise = { slug: ExerciseSlug; name: string }
 export type SeriesData = Record<ExerciseSlug, SetEntry[]>
 
-export const EXERCISES: { slug: ExerciseSlug; name: string }[] = [
+export const DEFAULT_EXERCISES: Exercise[] = [
   { slug: 'supino-reto', name: 'Supino reto' },
   { slug: 'leg-press', name: 'Leg press' },
   { slug: 'remada-baixa', name: 'Remada baixa' },
 ]
 
-export function isExerciseSlug(value: string | undefined): value is ExerciseSlug {
-  return EXERCISES.some((exercise) => exercise.slug === value)
+export const EXERCISE_NAME_MAX_LENGTH = 40
+
+export function slugify(value: string) {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
 }
 
-export function exerciseName(slug: ExerciseSlug) {
-  return EXERCISES.find((exercise) => exercise.slug === slug)?.name ?? slug
+export function normalizeExerciseName(value: string) {
+  return value.trim().replace(/\s+/g, ' ')
 }
 
 export function formatWeight(value: number) {

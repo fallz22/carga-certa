@@ -4,23 +4,29 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { CheckCircle2, Plus } from 'lucide-react'
 import { AppHeader } from '@/components/app-header'
-import { EXERCISES, exerciseName, formatSet, useSeries, type ExerciseSlug } from '@/lib/store'
+import { formatSet, useExercises, useSeries, type ExerciseSlug } from '@/lib/store'
 
 export function HistoryView({ initialSlug, saved }: { initialSlug: ExerciseSlug; saved: boolean }) {
   const [slug, setSlug] = useState<ExerciseSlug>(initialSlug)
-  const items = useSeries()[slug]
-  const showSaved = saved && slug === initialSlug
+  const series = useSeries()
+  const exercises = useExercises()
+  const items = series[slug] ?? []
+  const showSaved = saved && slug === initialSlug && items.length > 0
+  const tabs = exercises.filter(
+    (exercise) => (series[exercise.slug]?.length ?? 0) > 0 || exercise.slug === slug,
+  )
+  const exerciseName = exercises.find((exercise) => exercise.slug === slug)?.name ?? ''
 
   return (
     <>
       <AppHeader
         title="Histórico"
-        subtitle={exerciseName(slug)}
+        subtitle={exerciseName}
         backHref="/"
         backLabel="Voltar para o início"
         trailing={
           <Link
-            href={`/registrar-serie?exercicio=${slug}`}
+            href={`/registrar-serie?exercicio=${encodeURIComponent(slug)}`}
             className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-full bg-secondary-container px-4 text-label-lg font-semibold text-on-secondary-container transition-colors duration-100 hover:bg-surface-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98]"
           >
             <Plus className="size-[18px]" aria-hidden="true" />
@@ -40,8 +46,12 @@ export function HistoryView({ initialSlug, saved }: { initialSlug: ExerciseSlug;
           </div>
         )}
 
-        <div role="tablist" aria-label="Filtrar por exercício" className="grid grid-cols-3 gap-1">
-          {EXERCISES.map((exercise) => {
+        <div
+          role="tablist"
+          aria-label="Filtrar por exercício"
+          className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 [scrollbar-width:none]"
+        >
+          {tabs.map((exercise) => {
             const active = exercise.slug === slug
             return (
               <button
@@ -51,7 +61,7 @@ export function HistoryView({ initialSlug, saved }: { initialSlug: ExerciseSlug;
                 aria-selected={active}
                 aria-controls="history-list"
                 onClick={() => setSlug(exercise.slug)}
-                className={`min-h-11 rounded-full px-2 text-label-sm font-semibold transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                className={`min-h-11 min-w-[calc((100%-8px)/3)] shrink-0 whitespace-nowrap rounded-full px-4 text-label-sm font-semibold transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   active
                     ? 'bg-primary text-on-primary'
                     : 'border border-outline-variant bg-surface-lowest text-on-surface-variant hover:bg-surface-low'
@@ -71,6 +81,11 @@ export function HistoryView({ initialSlug, saved }: { initialSlug: ExerciseSlug;
         </div>
 
         <ul id="history-list" role="tabpanel" className="flex w-full flex-col gap-2">
+          {items.length === 0 && (
+            <li className="rounded-lg border border-dashed border-outline-variant bg-surface-lowest p-4 text-body text-on-surface-variant">
+              Nenhuma série registrada
+            </li>
+          )}
           {items.map((item, index) => {
             const isNew = index === 0 && showSaved
             return (

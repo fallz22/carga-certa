@@ -6,8 +6,14 @@ import { CheckCircle2 } from 'lucide-react'
 import { addSet, formatSet, formatWeight, todayLabel, useSeries, type ExerciseSlug, type SetEntry } from '@/lib/store'
 
 export function SetForm({ slug }: { slug: ExerciseSlug }) {
-  const latest = useSeries()[slug][0]
-  return <SetFormFields key={`${latest.data}-${latest.carga}-${latest.reps}`} slug={slug} latest={latest} />
+  const latest = useSeries()[slug]?.[0]
+  return (
+    <SetFormFields
+      key={latest ? `${latest.data}-${latest.carga}-${latest.reps}` : 'empty'}
+      slug={slug}
+      latest={latest}
+    />
+  )
 }
 
 type Adjuster = { delta: number; label: string; tone: 'minus' | 'plus' }
@@ -31,10 +37,10 @@ function parseNumber(value: string) {
   return Number.parseFloat(value.replace(',', '.'))
 }
 
-function SetFormFields({ slug, latest }: { slug: ExerciseSlug; latest: SetEntry }) {
+function SetFormFields({ slug, latest }: { slug: ExerciseSlug; latest?: SetEntry }) {
   const router = useRouter()
-  const [carga, setCarga] = useState(formatWeight(latest.carga))
-  const [reps, setReps] = useState(String(latest.reps))
+  const [carga, setCarga] = useState(latest ? formatWeight(latest.carga) : '')
+  const [reps, setReps] = useState(latest ? String(latest.reps) : '')
   const [error, setError] = useState(false)
 
   function adjust(value: string, delta: number, min: number) {
@@ -52,7 +58,7 @@ function SetFormFields({ slug, latest }: { slug: ExerciseSlug; latest: SetEntry 
     }
     setError(false)
     addSet(slug, { data: todayLabel(), carga: cargaValue, reps: repsValue })
-    router.push(`/historico?exercicio=${slug}&saved=1`)
+    router.push(`/historico?exercicio=${encodeURIComponent(slug)}&saved=1`)
   }
 
   return (
@@ -63,11 +69,17 @@ function SetFormFields({ slug, latest }: { slug: ExerciseSlug; latest: SetEntry 
             <h2 className="text-label-sm font-semibold uppercase tracking-wider text-on-surface-variant">
               Última série registrada
             </h2>
-            <span className="rounded-full bg-secondary-container px-2 py-1 text-label-sm font-semibold tabular-nums text-on-secondary-container">
-              {latest.data}
-            </span>
+            {latest && (
+              <span className="rounded-full bg-secondary-container px-2 py-1 text-label-sm font-semibold tabular-nums text-on-secondary-container">
+                {latest.data}
+              </span>
+            )}
           </header>
-          <p className="font-mono text-mono-lg font-bold tabular-nums text-primary">{formatSet(latest)}</p>
+          {latest ? (
+            <p className="font-mono text-mono-lg font-bold tabular-nums text-primary">{formatSet(latest)}</p>
+          ) : (
+            <p className="text-body text-on-surface-variant">Nenhuma série registrada. Informe a carga e as repetições da primeira série.</p>
+          )}
         </article>
 
         <form id="set-form" onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
@@ -77,7 +89,7 @@ function SetFormFields({ slug, latest }: { slug: ExerciseSlug; latest: SetEntry 
             value={carga}
             onChange={setCarga}
             inputMode="decimal"
-            placeholder={formatWeight(latest.carga)}
+            placeholder={latest ? formatWeight(latest.carga) : '0'}
             adjusters={loadAdjusters}
             onAdjust={(delta) => setCarga((value) => adjust(value, delta, 0))}
           />
@@ -87,7 +99,7 @@ function SetFormFields({ slug, latest }: { slug: ExerciseSlug; latest: SetEntry 
             value={reps}
             onChange={setReps}
             inputMode="numeric"
-            placeholder={String(latest.reps)}
+            placeholder={latest ? String(latest.reps) : '10'}
             adjusters={repAdjusters}
             onAdjust={(delta) => setReps((value) => adjust(value, delta, 1))}
           />
