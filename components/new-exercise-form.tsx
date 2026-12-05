@@ -16,9 +16,14 @@ export function NewExerciseForm() {
     setError(null)
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  const [saving, setSaving] = useState(false)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const result = addExercise(name)
+    if (saving) return
+    setSaving(true)
+    const result = await addExercise(name)
+    setSaving(false)
     if (!result.ok) {
       setError(result.error)
       return
@@ -93,9 +98,10 @@ export function NewExerciseForm() {
         </button>
         <button
           type="submit"
-          className="min-h-12 rounded-full bg-primary text-label-lg font-semibold text-on-primary transition-opacity duration-100 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-lowest active:scale-[0.98]"
+          disabled={saving}
+          className="min-h-12 rounded-full bg-primary text-label-lg font-semibold text-on-primary transition-opacity duration-100 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-lowest active:scale-[0.98] disabled:opacity-60"
         >
-          Salvar
+          {saving ? 'Salvando…' : 'Salvar'}
         </button>
       </div>
     </form>

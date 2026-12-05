@@ -1,160 +1,190 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
-import {
-  DEFAULT_EXERCISES,
-  EXERCISE_NAME_MAX_LENGTH,
-  normalizeExerciseName,
-  slugify,
-  type Exercise,
-  type ExerciseSlug,
-  type SeriesData,
-  type SetEntry,
-} from './exercises'
+import { DEFAULT_EXERCISES, EXERCISE_NAME_MAX_LENGTH, normalizeExerciseName, slugify, type Exercise, type ExerciseSlug, type SeriesData, type SetEntry } from './exercises'
+import { supabase, type ExerciseRow, type WorkoutSetRow } from './supabase'
 
 export * from './exercises'
 
-export const DEFAULT_DATA: SeriesData = {
-  'supino-reto': [
-    { data: '01/12/2026', carga: 35, reps: 10 },
-    { data: '27/11/2026', carga: 35, reps: 8 },
-    { data: '22/11/2026', carga: 32.5, reps: 10 },
-    { data: '18/11/2026', carga: 30, reps: 12 },
-  ],
-  'leg-press': [
-    { data: '30/11/2026', carga: 120, reps: 12 },
-    { data: '25/11/2026', carga: 110, reps: 12 },
-    { data: '20/11/2026', carga: 110, reps: 10 },
-  ],
-  'remada-baixa': [
-    { data: '28/11/2026', carga: 45, reps: 10 },
-    { data: '23/11/2026', carga: 40, reps: 12 },
-    { data: '19/11/2026', carga: 40, reps: 10 },
-  ],
-}
+export const DEFAULT_DATA: SeriesData = {}
 
-const SERIES_KEY = 'carga_certa_series_v1'
-const EXERCISES_KEY = 'carga_certa_exercicios_v1'
 const listeners = new Set<() => void>()
-
-function isSetEntry(value: unknown): value is SetEntry {
-  if (!value || typeof value !== 'object') return false
-  const entry = value as Record<string, unknown>
-  return typeof entry.data === 'string' && typeof entry.carga === 'number' && typeof entry.reps === 'number'
-}
-
-function createCachedReader<T>(key: string, fallback: T, parse: (raw: string) => T) {
-  let cachedRaw: string | null | undefined
-  let cachedValue = fallback
-  return {
-    read(): T {
-      let raw: string | null
-      try {
-        raw = localStorage.getItem(key)
-      } catch {
-        return cachedValue
-      }
-      if (raw === cachedRaw) return cachedValue
-      cachedRaw = raw
-      try {
-        cachedValue = raw ? parse(raw) : fallback
-      } catch {
-        cachedValue = fallback
-      }
-      return cachedValue
-    },
-    write(value: T) {
-      const raw = JSON.stringify(value)
-      try {
-        localStorage.setItem(key, raw)
-      } catch {}
-      cachedRaw = raw
-      cachedValue = value
-      listeners.forEach((listener) => listener())
-    },
-  }
-}
-
-const seriesStore = createCachedReader<SeriesData>(SERIES_KEY, DEFAULT_DATA, (raw) => {
-  const parsed = JSON.parse(raw) as Record<string, unknown>
-  const data: SeriesData = { ...DEFAULT_DATA }
-  for (const [slug, list] of Object.entries(parsed ?? {})) {
-    if (!Array.isArray(list)) continue
-    const entries = list.filter(isSetEntry)
-    if (entries.length > 0 || !(slug in DEFAULT_DATA)) data[slug] = entries
-  }
-  return data
-})
-
-const EMPTY_EXERCISES: Exercise[] = []
-
-const customExercisesStore = createCachedReader<Exercise[]>(EXERCISES_KEY, EMPTY_EXERCISES, (raw) => {
-  const parsed = JSON.parse(raw) as unknown
-  if (!Array.isArray(parsed)) return EMPTY_EXERCISES
-  return parsed.filter(
-    (item): item is Exercise =>
-      !!item && typeof item.slug === 'string' && typeof item.name === 'string' && item.slug.length > 0,
-  )
-})
-
-let cachedCustom: Exercise[] | undefined
-let cachedAll: Exercise[] = DEFAULT_EXERCISES
-
-function readAllExercises() {
-  const custom = customExercisesStore.read()
-  if (custom !== cachedCustom) {
-    cachedCustom = custom
-    const defaultSlugs = new Set(DEFAULT_EXERCISES.map((exercise) => exercise.slug))
-    cachedAll = [...DEFAULT_EXERCISES, ...custom.filter((exercise) => !defaultSlugs.has(exercise.slug))]
-  }
-  return cachedAll
+function notify() {
+  listeners.forEach((listener) => listener())
 }
 
 function subscribe(listener: () => void) {
   listeners.add(listener)
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === SERIES_KEY || event.key === EXERCISES_KEY) listener()
-  }
-  window.addEventListener('storage', onStorage)
   return () => {
     listeners.delete(listener)
-    window.removeEventListener('storage', onStorage)
   }
+}
+
+const getServerSnapshotDefault = () => DEFAULT_DATA
+const getServerSnapshotExercises = () => DEFAULT_EXERCISES
+
+// ---- Shared state (kept in memory; source of truth is Supabase) ----
+
+let exercisesById = new Map<string, Exercise>()
+let seriesByExerciseId = new Map<string, SetEntry[]>()
+let loadError: string | null = null
+let loaded = false
+let loading: Promise<void> | null = null
+
+function snapshotSeries(): SeriesData {
+  const data: SeriesData = {}
+  for (const [exerciseId, entries] of seriesByExerciseId) {
+    const exercise = exercisesById.get(exerciseId)
+    if (exercise) data[exercise.slug] = entries
+  }
+  return data
+}
+
+function snapshotExercises(): Exercise[] {
+  const custom: Exercise[] = []
+  const defaults = DEFAULT_EXERCISES.filter((exercise) =>
+    [...exercisesById.values()].some((item) => item.slug === exercise.slug),
+  )
+  for (const exercise of exercisesById.values()) {
+    if (!defaults.some((item) => item.slug === exercise.slug)) custom.push(exercise)
+  }
+  return [...defaults, ...custom]
+}
+
+async function fetchAll() {
+  const { data: exerciseRows, error: exercisesError } = await supabase
+    .from('exercises')
+    .select('id, slug, name, is_default')
+    .order('created_at', { ascending: true })
+
+  if (exercisesError) {
+    loadError = 'Não foi possível carregar os exercícios.'
+    notify()
+    return
+  }
+
+  const rows = (exerciseRows ?? []) as ExerciseRow[]
+  exercisesById = new Map(rows.map((row) => [row.id, { slug: row.slug, name: row.name }]))
+
+  const { data: setRows, error: setsError } = await supabase
+    .from('workout_sets')
+    .select('id, exercise_id, performed_on, weight_kg, reps')
+    .order('performed_on', { ascending: false })
+    .order('created_at', { ascending: false })
+
+  if (setsError) {
+    loadError = 'Não foi possível carregar o histórico de séries.'
+  } else {
+    loadError = null
+    const grouped = new Map<string, SetEntry[]>()
+    for (const row of (setRows ?? []) as WorkoutSetRow[]) {
+      const list = grouped.get(row.exercise_id) ?? []
+      list.push({ data: formatDateLabel(row.performed_on), carga: Number(row.weight_kg), reps: row.reps })
+      grouped.set(row.exercise_id, list)
+    }
+    seriesByExerciseId = grouped
+  }
+
+  loaded = true
+  notify()
+}
+
+function formatDateLabel(isoDate: string) {
+  const [year, month, day] = isoDate.split('-')
+  return `${day}/${month}/${year}`
+}
+
+function parseDateLabel(label: string) {
+  const [day, month, year] = label.split('/')
+  return `${year}-${month}-${day}`
+}
+
+function ensureLoaded() {
+  if (!loaded && !loading) {
+    loading = fetchAll().finally(() => {
+      loading = null
+    })
+  }
+  return loading
+}
+
+if (typeof window !== 'undefined') {
+  void ensureLoaded()
 }
 
 export function useSeries(): SeriesData {
-  return useSyncExternalStore(subscribe, seriesStore.read, () => DEFAULT_DATA)
+  return useSyncExternalStore(subscribe, snapshotSeries, getServerSnapshotDefault)
 }
 
 export function useExercises(): Exercise[] {
-  return useSyncExternalStore(subscribe, readAllExercises, () => DEFAULT_EXERCISES)
+  return useSyncExternalStore(subscribe, snapshotExercises, getServerSnapshotExercises)
 }
-
-const subscribeNoop = () => () => {}
 
 export function useHydrated() {
   return useSyncExternalStore(
-    subscribeNoop,
+    () => () => {},
     () => true,
     () => false,
   )
 }
 
+export function useLoadError(): string | null {
+  return useSyncExternalStore(subscribe, () => loadError, () => null)
+}
+
+export function useDataLoaded(): boolean {
+  return useSyncExternalStore(subscribe, () => loaded, () => false)
+}
+
+export function retryLoad() {
+  loadError = null
+  loaded = false
+  notify()
+  void ensureLoaded()
+}
+
+// ---- Mutations (write-through to Supabase) ----
+
 export function addSet(slug: ExerciseSlug, entry: SetEntry) {
-  const current = seriesStore.read()
-  seriesStore.write({ ...current, [slug]: [entry, ...(current[slug] ?? [])] })
+  const exercise = [...exercisesById.values()].find((item) => item.slug === slug)
+  if (!exercise) return
+
+  const exerciseId = [...exercisesById.entries()].find(([, item]) => item.slug === slug)?.[0]
+  if (!exerciseId) return
+
+  seriesByExerciseId = new Map(seriesByExerciseId).set(exerciseId, [
+    entry,
+    ...(seriesByExerciseId.get(exerciseId) ?? []),
+  ])
+  notify()
+
+  void supabase
+    .from('workout_sets')
+    .insert({
+      exercise_id: exerciseId,
+      performed_on: parseDateLabel(entry.data),
+      weight_kg: entry.carga,
+      reps: entry.reps,
+    })
+    .then(({ error }) => {
+      if (error) {
+        loadError = 'Não foi possível salvar a série. Tente novamente.'
+        notify()
+        void fetchAll()
+      }
+    })
 }
 
 export type AddExerciseResult = { ok: true; exercise: Exercise } | { ok: false; error: string }
 
-export function addExercise(rawName: string): AddExerciseResult {
+export async function addExercise(rawName: string): Promise<AddExerciseResult> {
   const name = normalizeExerciseName(rawName)
   if (!name) return { ok: false, error: 'Informe o nome do exercício.' }
   if (name.length > EXERCISE_NAME_MAX_LENGTH) {
     return { ok: false, error: `Use no máximo ${EXERCISE_NAME_MAX_LENGTH} caracteres.` }
   }
 
-  const all = readAllExercises()
+  const all = [...exercisesById.values()]
   const baseSlug = slugify(name)
   const nameKey = baseSlug || name.toLocaleLowerCase('pt-BR')
   const isDuplicate = all.some(
@@ -166,7 +196,16 @@ export function addExercise(rawName: string): AddExerciseResult {
   let slug = baseSlug || `exercicio-${Date.now()}`
   for (let suffix = 2; taken.has(slug); suffix++) slug = `${baseSlug || 'exercicio'}-${suffix}`
 
-  const exercise: Exercise = { slug, name }
-  customExercisesStore.write([...customExercisesStore.read(), exercise])
-  return { ok: true, exercise }
+  const { data, error } = await supabase
+    .from('exercises')
+    .insert({ slug, name })
+    .select('id, slug, name')
+    .single()
+
+  if (error || !data) return { ok: false, error: 'Não foi possível salvar o exercício. Tente novamente.' }
+
+  const row = data as Pick<ExerciseRow, 'id' | 'slug' | 'name'>
+  exercisesById = new Map(exercisesById).set(row.id, { slug: row.slug, name: row.name })
+  notify()
+  return { ok: true, exercise: { slug: row.slug, name: row.name } }
 }
