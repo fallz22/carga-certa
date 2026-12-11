@@ -2,13 +2,15 @@
 
 ## Product intent & audience
 
-- Workout tracking app (app de treinos): users log exercise sets with date, load (carga), and reps.
+- "Carga Certa" — workout tracking PWA (pt-BR): users log exercise sets with date, load (carga), and reps.
+- It's a PWA: installable on mobile home screen and works offline.
 - Audience: single-user / personal fitness use; no authentication in the app (by design so far).
 - Originally used localStorage; migrated to Supabase for real persistence across devices/browsers.
 
 ## Brand personality & voice
 
 - Portuguese (pt-BR) UI and user communication.
+- App name: "Carga Certa".
 
 ## Visual design & UX direction
 
@@ -23,9 +25,11 @@
 - RLS enabled with open (permissive) policies intentionally — no login exists; accepted trade-off flagged as expected linter warnings.
 - Hardcoded demo data (Nov/Dec sample sets) removed intentionally; database starts empty.
 - Build verified passing after migration and store rewrite.
+- PWA capabilities (installability, offline) are an existing feature; changes must preserve them.
 
 ## Open questions & assumptions
 
 - Should the old demo series data (Nov/Dec) be migrated into the database? Offered to the user; no answer yet.
 - No auth — unclear if user will want accounts/RLS per user later.
 - Exercise deletion/editing behavior and cascade rules between exercises and sets not yet specified.
+- User asked to "modify the PWA" but hasn't yet specified what change they want (layout, feature like edit/delete series, name/icon, etc.).
