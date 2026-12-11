@@ -16,7 +16,7 @@ export default function ExercisesPage() {
         backLabel="Voltar para o início"
         trailing={<TodayBadge />}
       />
-      <main className="flex flex-1 flex-col gap-4 px-4 py-6">
+      <main className="flex flex-1 flex-col gap-4 px-4 pt-6 pb-28">
         <div className="flex flex-col gap-1">
           <h2 className="font-display text-headline font-bold text-on-surface">Exercícios</h2>
           <p className="text-pretty text-body text-on-surface-variant">

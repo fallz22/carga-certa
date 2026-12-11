@@ -41,7 +41,7 @@ export default function HomePage() {
         trailing={<TodayBadge />}
       />
 
-      <main className="flex flex-1 flex-col gap-6 px-4 py-8">
+      <main className="flex flex-1 flex-col gap-6 px-4 pt-8 pb-28">
         <div className="flex flex-col gap-1">
           <h2 className="font-display text-headline font-bold text-on-surface">Início</h2>
           <p className="text-pretty text-body text-on-surface-variant">Escolha o que você quer fazer agora.</p>

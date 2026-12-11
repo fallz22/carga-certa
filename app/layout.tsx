@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Chivo, Outfit, Space_Mono } from 'next/font/google'
 import { ServiceWorkerRegister } from '@/components/service-worker-register'
+import { BottomNav } from '@/components/bottom-nav'
 import './globals.css'
 
 const chivo = Chivo({ subsets: ['latin'], weight: ['700'], variable: '--font-chivo' })
@@ -43,7 +44,10 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" className={`${chivo.variable} ${outfit.variable} ${spaceMono.variable} bg-background`}>
       <body>
-        <div className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col bg-surface">{children}</div>
+        <div className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col bg-surface">
+          {children}
+          <BottomNav />
+        </div>
         <ServiceWorkerRegister />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>

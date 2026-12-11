@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { CheckCircle2 } from 'lucide-react'
-import { addSet, formatSet, formatWeight, todayLabel, useSeries, type ExerciseSlug, type SetEntry } from '@/lib/store'
+import { addSet, formatSet, formatWeight, todayLabel, useProfile, useSeries, type ExerciseSlug, type SetEntry } from '@/lib/store'
 
 export function SetForm({ slug }: { slug: ExerciseSlug }) {
   const latest = useSeries()[slug]?.[0]
@@ -18,11 +18,13 @@ export function SetForm({ slug }: { slug: ExerciseSlug }) {
 
 type Adjuster = { delta: number; label: string; tone: 'minus' | 'plus' }
 
-const loadAdjusters: Adjuster[] = [
-  { delta: -2.5, label: '-2,5', tone: 'minus' },
-  { delta: 2.5, label: '+2,5', tone: 'plus' },
-  { delta: 5, label: '+5', tone: 'plus' },
-]
+function getLoadAdjusters(step: number): Adjuster[] {
+  return [
+    { delta: -step, label: `-${formatWeight(step)}`, tone: 'minus' },
+    { delta: step, label: `+${formatWeight(step)}`, tone: 'plus' },
+    { delta: step * 2, label: `+${formatWeight(step * 2)}`, tone: 'plus' },
+  ]
+}
 
 const repAdjusters: Adjuster[] = [
   { delta: -1, label: '-1', tone: 'minus' },
@@ -39,6 +41,7 @@ function parseNumber(value: string) {
 
 function SetFormFields({ slug, latest }: { slug: ExerciseSlug; latest?: SetEntry }) {
   const router = useRouter()
+  const profile = useProfile()
   const [carga, setCarga] = useState(latest ? formatWeight(latest.carga) : '')
   const [reps, setReps] = useState(latest ? String(latest.reps) : '')
   const [error, setError] = useState(false)
@@ -90,7 +93,7 @@ function SetFormFields({ slug, latest }: { slug: ExerciseSlug; latest?: SetEntry
             onChange={setCarga}
             inputMode="decimal"
             placeholder={latest ? formatWeight(latest.carga) : '0'}
-            adjusters={loadAdjusters}
+            adjusters={getLoadAdjusters(profile.weightIncrement)}
             onAdjust={(delta) => setCarga((value) => adjust(value, delta, 0))}
           />
           <FieldGroup
