@@ -1,31 +1,27 @@
 import type { Metadata } from 'next'
+import { AppShell } from '@/components/app-shell'
 import { AppHeader } from '@/components/app-header'
 import { ExerciseList } from '@/components/exercise-list'
 import { NewExerciseForm } from '@/components/new-exercise-form'
-import { TodayBadge } from '@/components/today-badge'
 
 export const metadata: Metadata = { title: 'Exercícios — Carga Certa' }
 
 export default function ExercisesPage() {
   return (
-    <>
-      <AppHeader
-        title="Exercícios"
-        subtitle="Treino de hoje"
-        backHref="/"
-        backLabel="Voltar para o início"
-        trailing={<TodayBadge />}
-      />
-      <main className="flex flex-1 flex-col gap-4 px-4 py-6">
-        <div className="flex flex-col gap-1">
-          <h2 className="font-display text-headline font-bold text-on-surface">Exercícios</h2>
-          <p className="text-pretty text-body text-on-surface-variant">
-            Toque em um exercício para conferir a última carga e registrar uma nova série.
-          </p>
+    <AppShell active="exercises">
+      <main className="app-content flex-1">
+        <AppHeader title="Exercícios" subtitle="Toque em um exercício para conferir sua última carga." />
+        <div className="flex flex-col gap-5 pt-6">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-headline font-semibold text-on-surface">Sua lista</h2>
+              <p className="text-body text-on-surface-variant">Registre uma série e acompanhe sua evolução.</p>
+            </div>
+          </div>
+          <NewExerciseForm />
+          <ExerciseList />
         </div>
-        <NewExerciseForm />
-        <ExerciseList />
       </main>
-    </>
+    </AppShell>
   )
 }
