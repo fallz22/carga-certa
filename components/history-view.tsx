@@ -35,7 +35,7 @@ export function HistoryView({ initialSlug, saved }: { initialSlug: ExerciseSlug;
         }
       />
 
-      <main className="flex flex-1 flex-col gap-4 px-4 py-6">
+      <main className="flex flex-1 flex-col gap-4 px-4 pt-6 pb-28">
         {showSaved && (
           <div
             role="status"
